@@ -7,6 +7,9 @@ import { Window } from 'prismarine-windows'
 import { Recipe } from 'prismarine-recipe'
 import { Block } from 'prismarine-block'
 import { Entity } from 'prismarine-entity'
+declare module 'prismarine-entity' {
+  interface Entity { objectData?: number }
+}
 import { ChatMessage } from 'prismarine-chat'
 import { world } from 'prismarine-world'
 import { Registry } from 'prismarine-registry'
@@ -187,6 +190,7 @@ export interface Bot extends TypedEmitter<BotEvents> {
   entities: { [id: string]: Entity }
   fireworkRocketDuration: number
   spawnPoint: Vec3
+  spawnDimension?: string
   game: GameState
   player: Player
   players: { [username: string]: Player }
@@ -467,6 +471,7 @@ export interface chatPatternOptions {
 }
 
 export interface GameState {
+  lastDeathLocation?: { dimensionName: string, location: Vec3 } | null
   levelType: LevelType
   gameMode: GameMode
   hardcore: boolean

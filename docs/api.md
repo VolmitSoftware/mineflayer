@@ -882,6 +882,8 @@ Use this to find out your own name.
 
 Coordinates to the main spawn point, where all compasses point to.
 
+For global spawn positions, `bot.spawnDimension` holds the namespaced dimension key. On 26.4, `bot.game.lastDeathLocation` holds the recovery compass target as `{ dimensionName, location }`, or `null` when the player has no last death.
+
 #### bot.heldItem
 
 The item in the bot's hand, represented as a [prismarine-item](https://github.com/PrismarineJS/prismarine-item) instance specified with arbitrary metadata, nbtdata, etc.

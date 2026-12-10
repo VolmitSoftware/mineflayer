@@ -243,6 +243,44 @@ describe('26.4 gameplay packets', () => {
     assert.equal(bot.time.bigTime, (1n << 54n) + 1n)
   })
 
+  it('exposes dimensional spawn and last death locations across respawns', () => {
+    const bot = createBot()
+    bot._client.registerChannel = () => {}
+    bot._client.writeChannel = () => {}
+    bot.registry.dimensionsByName = {}
+    require('../lib/plugins/game')(bot, {})
+    require('../lib/plugins/spawn_point')(bot)
+    const location = { x: 3, y: -2, z: 10 }
+    const death = { dimensionName: 'pack:world', location }
+    const worldState = { dimension: 'minecraft:overworld', gamemode: 'survival', death }
+    bot._client.emit('login', { worldState })
+    assert.deepEqual(bot.game.lastDeathLocation, { dimensionName: death.dimensionName, location: new Vec3(3, -2, 10) })
+    bot._client.emit('spawn_position', { globalPos: death })
+    assert.equal(bot.spawnDimension, death.dimensionName)
+    assert.deepEqual(bot.spawnPoint, new Vec3(3, -2, 10))
+    bot._client.emit('respawn', { worldState: { ...worldState, death: null } })
+    assert.equal(bot.game.lastDeathLocation, null)
+  })
+
+  it('exposes the bobber owner data when the entity spawns', () => {
+    const bot = createBot()
+    require('../lib/plugins/entities')(bot)
+    let observed
+    bot.once('entitySpawn', entity => { observed = entity.objectData })
+    bot._client.emit('spawn_entity', {
+      entityId: 27, type: bot.registry.entitiesByName.fishing_bobber.id, x: 0, y: 70, z: 0, yaw: 0, pitch: 0, objectData: 101
+    })
+    assert.equal(observed, 101)
+  })
+
+  it('keeps the complete synchronized trim registry entries', () => {
+    const bot = createBot()
+    require('../lib/plugins/inventory')(bot, {})
+    const entries = [{ key: 'pack:custom', value: { type: 'compound', value: { palette_id: { type: 'string', value: 'pack:palette' } } } }]
+    bot._client.emit('registry_data', { id: 'minecraft:trim_material', entries })
+    assert.deepEqual(bot.registry.serverRegistryEntries['minecraft:trim_material'], entries)
+  })
+
   it('preserves server-supplied cursor components and clears the cursor on an empty update', () => {
     const bot = createBot()
     require('../lib/plugins/inventory')(bot, {})
