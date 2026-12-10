@@ -491,6 +491,8 @@ export interface Player {
   username: string
   displayName: ChatMessage
   gamemode: number
+  listOrder?: number
+  showHat?: boolean
   ping: number
   entity: Entity
   skinData: SkinData | undefined
@@ -892,6 +894,8 @@ export class Particle {
   offset: Vec3
   count: number
   movementSpeed: number
+  maxSpeed?: Vec3
+  randomizationType?: string
   longDistanceRender: boolean
   static fromNetwork(packet: Object): Particle
 
