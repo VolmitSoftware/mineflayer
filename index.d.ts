@@ -81,7 +81,7 @@ export interface BotEvents {
   health: () => Promise<void> | void
   breath: () => Promise<void> | void
   abilities: (abilities: Abilities) => Promise<void> | void
-  entitySwingArm: (entity: Entity) => Promise<void> | void
+  entitySwingArm: (entity: Entity, animation?: { hand: 'main_hand' | 'off_hand', type: 'none' | 'whack' | 'stab', duration: number }) => Promise<void> | void
   entityHurt: (entity: Entity, source: Entity) => Promise<void> | void
   entityDead: (entity: Entity) => Promise<void> | void
   entityTaming: (entity: Entity) => Promise<void> | void
@@ -116,6 +116,7 @@ export interface BotEvents {
   blockUpdate: (oldBlock: Block | null, newBlock: Block) => Promise<void> | void
   'blockUpdate:(x, y, z)': (oldBlock: Block | null, newBlock: Block | null) => Promise<void> | void
   blockEntityData: (block: Block | null) => Promise<void> | void
+  transientBlock: (block: Block) => Promise<void> | void
   signOpen: (block: Block | null) => Promise<void> | void
   chunkColumnLoad: (entity: Vec3) => Promise<void> | void
   chunkColumnUnload: (entity: Vec3) => Promise<void> | void
@@ -896,6 +897,8 @@ export class Particle {
   movementSpeed: number
   maxSpeed?: Vec3
   randomizationType?: string
+  data?: unknown
+  alwaysShow?: boolean
   longDistanceRender: boolean
   static fromNetwork(packet: Object): Particle
 

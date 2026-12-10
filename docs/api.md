@@ -219,6 +219,7 @@
       - ["blockUpdate" (oldBlock, newBlock)](#blockupdate-oldblock-newblock)
       - ["blockUpdate:(x, y, z)" (oldBlock, newBlock)](#blockupdatex-y-z-oldblock-newblock)
       - ["blockEntityData" (block)](#blockentitydata-block)
+      - ["transientBlock" (block)](#transientblock-block)
       - ["signOpen" (block)](#signopen-block)
       - ["blockPlaced" (oldBlock, newBlock)](#blockplaced-oldblock-newblock)
       - ["chunkColumnLoad" (point)](#chunkcolumnload-point)
@@ -1362,6 +1363,8 @@ Fires when the server sends the abilities packet, with the new [bot.abilities](#
 Fires when an attribute of an entity changes.
 
 #### "entitySwingArm" (entity)
+
+On 26.4 the second argument describes the swing's hand (`main_hand` or `off_hand`), type (`none`, `whack`, or `stab`), and duration in ticks.
 #### "entityHurt" (entity)
 #### "entityDead" (entity)
 #### "entityTaming" (entity)
@@ -1425,6 +1428,10 @@ Note that `oldBlock` may be `null`.
 #### "blockEntityData" (block)
 
 Fires when the server sends new block entity data for a block, for example when a sign's text is updated. `block` is the block at that position with the fresh data (may be `null` if the block is no longer loaded).
+
+#### "transientBlock" (block)
+
+Fires when the server displays a temporary block at `block.position`. The bot's world and collision data keep the actual block state.
 
 #### "signOpen" (block)
 
@@ -1624,7 +1631,7 @@ Fires when the all of a chat pattern's regexs have matches
 
 #### "particle"
 
-Fires when a particle is created
+Fires when the server creates a particle. For particles with type-specific options, `particle.data` contains the decoded options. On 26.4, this event also includes the optional center particle from an explosion.
 
 ### Functions
 

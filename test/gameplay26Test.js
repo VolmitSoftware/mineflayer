@@ -51,12 +51,90 @@ describe('26.4 gameplay packets', () => {
     assert.equal(entity.onGround, false)
     bot._client.emit('entity_velocity', { entityId: id, velocity: { x: 0.125, y: 0.5, z: 0 } })
     assert.deepEqual(entity.velocity, new Vec3(0.125, 0.5, 0))
+    bot._client.emit('add_entity_motion', { entityId: id, velocity: { x: 1, y: -0.25, z: -1 } })
+    assert.deepEqual(entity.velocity, new Vec3(1.125, 0.25, -1))
+    bot._client.emit('add_entity_motion', { entityId: 99, velocity: { x: 1, y: 2, z: 3 } })
+    assert.equal(bot.entities[99], undefined)
     bot.attack(entity)
     assert.deepEqual(bot.writes, [{ name: 'attack', data: { entityId: id } }, { name: 'punch', data: {} }])
     let swung
-    bot.on('entitySwingArm', entity => { swung = entity })
-    bot._client.emit('swing_animation', { entityId: id, hand: 'main_hand' })
-    assert.equal(swung, entity)
+    bot.on('entitySwingArm', (...args) => { swung = args })
+    bot._client.emit('swing_animation', { entityId: id, hand: 1, animationType: 2, duration: 12 })
+    assert.deepEqual(swung, [entity, { hand: 'off_hand', type: 'stab', duration: 12 }])
+  })
+
+  it('sends spectator actions for an entity or an empty swing', async () => {
+    const bot = createBot()
+    bot.game = { gameMode: 'spectator' }
+    require('../lib/plugins/entities')(bot)
+    require('../lib/plugins/digging')(bot)
+    bot.attack({ id: 0 })
+    bot.swingArm()
+    assert.equal(bot.canDigBlock({}), false)
+    await assert.rejects(bot.dig({}), /Spectators cannot dig/)
+    assert.deepEqual(bot.writes.map(({ name, data }) => [name, data.entityId]), [
+      ['spectator_action', 0], ['spectator_action', null], ['spectator_action', null]
+    ])
+    const serializer = require('minecraft-protocol').createSerializer({ state: 'play', version: '26.4' })
+    assert.deepEqual(bot.writes.map(({ name, data }) => serializer.createPacketBuffer({ name, params: data }).toString('hex')),
+      ['3f01', '3f00', '3f00'])
+  })
+
+  it('uses the actual attached entity id and flight duration from rocket metadata', () => {
+    const bot = createBot()
+    require('../lib/plugins/entities')(bot)
+    bot.entity = { id: 0 }
+    bot._client.emit('spawn_entity', { entityId: 7, type: bot.registry.entitiesByName.firework_rocket.id, x: 0, y: 64, z: 1, yaw: 0, pitch: 0 })
+    const used = []
+    bot.on('itemDrop', () => assert.fail('rocket payload is not a dropped item'))
+    bot.on('usedFirework', id => used.push(id))
+    bot._client.emit('entity_metadata', {
+      entityId: 7,
+      metadata: [
+        { key: 8, type: 'item_stack', value: { components: [{ type: 'fireworks', data: { flightDuration: 3 } }] } },
+        { key: 9, type: 'optional_unsigned_int', value: null }
+      ]
+    })
+    assert.deepEqual(used, [])
+    bot._client.emit('entity_metadata', { entityId: 7, metadata: [{ key: 9, type: 'optional_unsigned_int', value: 0 }] })
+    assert.deepEqual(used, [7])
+    assert.ok(bot.fireworkRocketDuration >= 40 && bot.fireworkRocketDuration <= 51)
+  })
+
+  it('reports transient blocks separately from world updates', () => {
+    const bot = createBot()
+    require('../lib/plugins/blocks')(bot, {})
+    let block
+    bot.on('transientBlock', value => { block = value })
+    bot.on('blockUpdate', () => assert.fail('temporary visual changed the world'))
+    bot._client.emit('add_transient_block', { location: { x: 1, y: 64, z: -3 }, type: bot.registry.blocksByName.stone.defaultState })
+    assert.equal(block.name, 'stone')
+    assert.deepEqual(block.position, new Vec3(1, 64, -3))
+  })
+
+  it('reports particle options and independently optional explosion effects', () => {
+    const bot = createBot()
+    require('../lib/plugins/particle')(bot, {})
+    require('../lib/plugins/sound')(bot)
+    const particles = []
+    const sounds = []
+    bot.on('particle', particle => particles.push(particle))
+    bot.on('soundEffectHeard', (...args) => sounds.push(args))
+    const center = { x: 12, y: 62, z: -5 }
+    const options = { type: 'geyser_base', data: { waterBlocks: 5, burstImpulseBase: 0.75 } }
+    bot._client.emit('world_particles', { particle: options, ...center, amount: 3, xMaxSpeed: 1, yMaxSpeed: 2, zMaxSpeed: 3, alwaysShow: true })
+    assert.equal(particles[0].name, 'geyser_base')
+    assert.deepEqual(particles[0].data, options.data)
+    assert.deepEqual(particles[0].maxSpeed, new Vec3(1, 2, 3))
+    assert.equal(particles[0].alwaysShow, true)
+    bot._client.emit('explosion', { center })
+    bot._client.emit('explosion', { center, explosionParticle: options })
+    bot._client.emit('explosion', { center, sound: { data: { soundName: 'pack:blast' } } })
+    assert.equal(particles.length, 2)
+    assert.equal(sounds.length, 1)
+    assert.deepEqual(particles[1].data, options.data)
+    assert.deepEqual(sounds[0].slice(0, 3), ['pack:blast', new Vec3(12, 62, -5), 4])
+    assert.ok(sounds[0][3] >= 0.56 && sounds[0][3] <= 0.84)
   })
 
   it('uses the off hand to place against a face without sending a left click', async () => {
@@ -69,6 +147,35 @@ describe('26.4 gameplay packets', () => {
       name: 'block_place',
       data: { location: position, direction: 1, hand: 1, cursorX: 0.5, cursorY: 1, cursorZ: 0.5, insideBlock: false, sequence: 1, worldBorderHit: false }
     }])
+  })
+
+  it('opens a jukebox through openContainer and targets the clicked face', async () => {
+    const bot = createBot()
+    require('../lib/plugins/chest')(bot)
+    const jukebox = require('prismarine-block')(bot.registry).fromStateId(bot.registry.blocksByName.jukebox.defaultState, 0)
+    const window = require('prismarine-windows')(bot.registry).createWindow(1, 8, 'Jukebox')
+    bot.openBlock = async (block, face, cursor) => {
+      assert.equal(block, jukebox)
+      assert.deepEqual(face, new Vec3(0, 1, 0))
+      assert.deepEqual(cursor, new Vec3(0.5, 1, 0.5))
+      return window
+    }
+    assert.equal(await bot.openContainer(jukebox), window)
+  })
+
+  it('aims and interacts at the same relative point without changing the supplied world position', async () => {
+    const bot = createBot()
+    require('../lib/plugins/inventory')(bot, {})
+    const entity = { id: 17, height: 0.5, position: new Vec3(1, 64, 3) }
+    const point = entity.position.offset(0, 0.125, 0)
+    const looks = []
+    bot.lookAt = async point => looks.push(point)
+    await bot.activateEntity(entity)
+    await bot.activateEntityAt(entity, point)
+    assert.deepEqual(looks, [entity.position.offset(0, 0.25, 0), new Vec3(1, 64.125, 3)])
+    const [first, second] = decodeWrites(bot)
+    assert.ok(Math.abs(first.location.y - 0.25) < 0.0001)
+    assert.ok(Math.abs(second.location.y - 0.125) < 0.0001)
   })
 
   it('acknowledges the latest teleport with its resolved position and rotation', async () => {
@@ -140,5 +247,28 @@ describe('26.4 gameplay packets', () => {
     bot._client.emit('set_cursor_item', { contents: Item.toNotch(null) })
     assert.equal(bot.inventory.selectedItem, null)
     assert.equal(bot.currentWindow.selectedItem, null)
+  })
+
+  it('predicts a hotbar swap with long NBT and server-ordered component ids', async () => {
+    const bot = createBot()
+    require('../lib/plugins/inventory')(bot, {})
+    const Item = require('prismarine-item')(bot.registry)
+    bot._client.emit('registry_data', { id: 'minecraft:block_transformer', entries: [{ key: 'pack:custom' }] })
+    const stack = Item.fromNotch({
+      itemId: 1,
+      itemCount: 2,
+      components: [
+        { type: 'custom_data', data: { type: 'compound', value: { id: { type: 'long', value: 1n << 54n } } } },
+        { type: 'block_transformer', data: 0 }
+      ],
+      removeComponents: []
+    })
+    bot.inventory.updateSlot(10, stack)
+    await bot.clickWindow(10, 0, 2)
+    assert.equal(bot.inventory.slots[10], null)
+    assert.equal(bot.inventory.slots[36], stack)
+    const changed = decodeWrites(bot)[0].changedSlots
+    assert.deepEqual(changed.map(s => s.location), [10, 36])
+    assert.equal(changed[1].item.components[1].hash, require('prismarine-item/lib/hashedSlot').hash('pack:custom', 'string'))
   })
 })
