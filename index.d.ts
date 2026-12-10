@@ -183,6 +183,7 @@ export interface Bot extends TypedEmitter<BotEvents> {
   majorVersion: string
   version: string
   entity: Entity
+  readonly cameraEntity?: Entity
   entities: { [id: string]: Entity }
   fireworkRocketDuration: number
   spawnPoint: Vec3

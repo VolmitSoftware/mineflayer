@@ -868,6 +868,8 @@ comparison. All listeners receive null for `oldBlock` and `newBlock` and get aut
 
 Your own entity. See `Entity`.
 
+On 26.4, `bot.cameraEntity` gives the entity the server selected for the spectator camera. It defaults to `bot.entity`.
+
 #### bot.entities
 
 All nearby entities. This object is a map of entityId to entity.
