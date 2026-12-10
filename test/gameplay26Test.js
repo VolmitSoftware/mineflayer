@@ -206,8 +206,10 @@ describe('26.4 gameplay packets', () => {
     const bot = createBot()
     require('../lib/plugins/blocks')(bot, {})
     const block = { position: new Vec3(0, 70, 0) }
-    bot.updateSign(block, 'front')
-    bot.updateSign(block, 'back', true)
+    bot.blockAt = () => block
+    bot.on('signOpen', (block, back) => bot.updateSign(block, back ? 'back' : 'front', back))
+    bot._client.emit('open_sign_entity', { location: block.position, isFrontText: true })
+    bot._client.emit('open_sign_entity', { location: block.position, isFrontText: false })
     assert.deepEqual(decodeWrites(bot).map(data => [data.signTextSlot, data.text1, data.text4]), [[1, 'front', ''], [0, 'back', '']])
   })
 

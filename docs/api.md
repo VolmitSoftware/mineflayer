@@ -1437,6 +1437,8 @@ Fires when the server displays a temporary block at `block.position`. The bot's 
 
 Fires when the server opens the sign editor, right after the bot places a sign. `block` is the placed sign (may be `null` if it is not loaded). Respond with [bot.updateSign](#botupdatesignblock-text-back--false).
 
+On 26.4, the second argument is `true` when editing the back. Pass it as the third argument to `bot.updateSign(block, text, back)` to update the requested side.
+
 #### "blockPlaced" (oldBlock, newBlock)
 
 Fires when bot places block. Both `oldBlock` and `newBlock` provided for

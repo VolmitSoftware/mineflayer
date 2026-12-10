@@ -117,7 +117,7 @@ export interface BotEvents {
   'blockUpdate:(x, y, z)': (oldBlock: Block | null, newBlock: Block | null) => Promise<void> | void
   blockEntityData: (block: Block | null) => Promise<void> | void
   transientBlock: (block: Block) => Promise<void> | void
-  signOpen: (block: Block | null) => Promise<void> | void
+  signOpen: (block: Block | null, back?: boolean) => Promise<void> | void
   chunkColumnLoad: (entity: Vec3) => Promise<void> | void
   chunkColumnUnload: (entity: Vec3) => Promise<void> | void
   soundEffectHeard: (
